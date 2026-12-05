@@ -1,175 +1,181 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
-import { toast } from "sonner";
-import { Fingerprint, Lock, Mail, ShieldCheck, Sparkles } from "lucide-react";
-import { Reveal } from "@/components/site/motion-kit";
-import { DEMO_CREDENTIALS, useDemoAuth } from "@/lib/demo-auth";
+import { createFileRoute, Link, redirect, useNavigate, useRouter } from "@tanstack/react-router";
+import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { Loader2 } from "lucide-react";
+import { signIn, signInDemo, signUp } from "@/lib/auth.functions";
 
+type Search = { mode?: "signin" | "signup" | undefined; next?: string | undefined };
 
 export const Route = createFileRoute("/login")({
-  head: () => ({
-    meta: [
-      { title: "Sign In — MediVerse AI Secure Access" },
-      {
-        name: "description",
-        content:
-          "Secure sign-in to the MediVerse AI health workspace with encrypted sessions and two-factor protection.",
-      },
-      { property: "og:title", content: "Sign In — MediVerse AI" },
-      { property: "og:description", content: "Secure access to your MediVerse AI workspace." },
-    ],
+  validateSearch: (s: Record<string, unknown>): Search => ({
+    mode: s["mode"] === "signup" ? "signup" : undefined,
+    next: typeof s["next"] === "string" && s["next"].startsWith("/app") ? s["next"] : undefined,
   }),
+  beforeLoad: ({ context }) => {
+    if (context.user) throw redirect({ to: "/app" });
+  },
+  head: () => ({ meta: [{ title: "Sign in — MediVerse" }] }),
   component: Login,
 });
 
 function Login() {
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const { mode: initial, next } = Route.useSearch();
+  const [mode, setMode] = useState<"signin" | "signup">(initial ?? "signin");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const { user, ready, signIn, signUp, signInAsDemo } = useDemoAuth();
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<"form" | "demo" | null>(null);
   const navigate = useNavigate();
+  const router = useRouter();
+  const doSignIn = useServerFn(signIn);
+  const doSignUp = useServerFn(signUp);
+  const doDemo = useServerFn(signInDemo);
 
-  useEffect(() => {
-    if (ready && user) navigate({ to: "/dashboard", replace: true });
-  }, [ready, user, navigate]);
-
-  const field =
-    "glass w-full rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-ring";
-
-  const finish = (label: string) => {
-    toast.success(`${label} — welcome to the MediVerse AI demo workspace.`);
-    navigate({ to: "/dashboard" });
+  const finish = async () => {
+    await router.invalidate();
+    navigate({ to: next ?? "/app" });
   };
 
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setBusy("form");
+    try {
+      const res =
+        mode === "signin"
+          ? await doSignIn({ data: { email, password } })
+          : await doSignUp({ data: { name, email, password } });
+      if (res.ok) await finish();
+      else setError(res.error);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't reach the server. Try again.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const demo = async () => {
+    setBusy("demo");
+    const res = await doDemo().catch(() => ({ ok: false as const, error: "Couldn't open the demo." }));
+    if (res.ok) await finish();
+    else setError(res.error);
+    setBusy(null);
+  };
+
+  const signup = mode === "signup";
+
   return (
-    <div className="relative overflow-hidden">
-      <div className="grid-bg absolute inset-0 opacity-50 [mask-image:radial-gradient(ellipse_at_center,black,transparent_70%)]" />
-      <div className="shell relative grid min-h-[calc(100vh-4rem)] place-items-center py-16">
-        <Reveal className="w-full max-w-md">
-          <div className="glass-card p-8">
-            <div className="gradient-surface grid h-12 w-12 place-items-center rounded-2xl text-primary-foreground">
-              <ShieldCheck className="h-6 w-6" />
-            </div>
-            <h1 className="mt-5 text-2xl font-bold">
-              {mode === "signin" ? "Welcome back" : "Create your account"}
-            </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Encrypted sessions · 2FA ready · HIPAA-aligned
-            </p>
+    <div className="shell grid gap-16 py-16 lg:grid-cols-[1fr_26rem] lg:py-24">
+      <div className="hidden max-w-md lg:block">
+        <h1 className="text-4xl font-extrabold tracking-tight">
+          {signup ? "Start your health record" : "Welcome back"}
+        </h1>
+        <p className="mt-4 text-lg text-ink-2">
+          {signup
+            ? "One place for your readings, medicines, appointments and past symptom checks."
+            : "Pick up where you left off. Your readings and history are where you left them."}
+        </p>
+        <div className="mt-10 border-l-2 border-brand pl-5">
+          <p className="font-semibold">Want to look around first?</p>
+          <p className="mt-1 text-ink-2">
+            The demo account has two weeks of sample readings, medicines and appointments.
+          </p>
+          <button onClick={demo} disabled={busy !== null} className="btn btn-secondary mt-4">
+            {busy === "demo" ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+            Open the demo account
+          </button>
+        </div>
+      </div>
 
-            <form
-              className="mt-6 space-y-4"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const res =
-                  mode === "signin" ? signIn(email, password) : signUp(name, email, password);
-                if (!res.ok) {
-                  toast.error(res.error ?? "Please check your details.");
-                  return;
-                }
-                finish(mode === "signin" ? "Signed in" : "Account created");
+      <div className="panel p-6 sm:p-8">
+        <div className="mb-6 grid grid-cols-2 rounded-md bg-muted p-1 text-sm font-semibold" role="tablist">
+          {(["signin", "signup"] as const).map((m) => (
+            <button
+              key={m}
+              role="tab"
+              aria-selected={mode === m}
+              onClick={() => {
+                setMode(m);
+                setError(null);
               }}
+              className={`rounded-[5px] py-2 ${mode === m ? "bg-surface text-ink shadow-sm" : "text-ink-2"}`}
             >
-              {mode === "signup" ? (
-                <div>
-                  <label htmlFor="fullname" className="text-sm font-medium">
-                    Full name
-                  </label>
-                  <input
-                    id="fullname"
-                    className={`mt-1.5 ${field}`}
-                    maxLength={100}
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                  />
-                </div>
-              ) : null}
-              <div>
-                <label htmlFor="loginEmail" className="text-sm font-medium">
-                  Email
-                </label>
-                <div className="relative mt-1.5">
-                  <Mail className="pointer-events-none absolute top-3.5 left-4 h-4 w-4 text-muted-foreground" />
-                  <input
-                    id="loginEmail"
-                    type="email"
-                    className={`${field} pl-11`}
-                    placeholder="you@hospital.org"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                  />
-                </div>
-              </div>
-              <div>
-                <label htmlFor="password" className="text-sm font-medium">
-                  Password
-                </label>
-                <div className="relative mt-1.5">
-                  <Lock className="pointer-events-none absolute top-3.5 left-4 h-4 w-4 text-muted-foreground" />
-                  <input
-                    id="password"
-                    type="password"
-                    className={`${field} pl-11`}
-                    placeholder="••••••••"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                  />
-                </div>
-              </div>
-              <button className="gradient-surface w-full rounded-full py-3 text-sm font-semibold text-primary-foreground">
-                {mode === "signin" ? "Sign in securely" : "Create account"}
-              </button>
-              <button
-                type="button"
-                className="glass flex w-full items-center justify-center gap-2 rounded-full py-3 text-sm font-semibold"
-                onClick={() => {
-                  signInAsDemo();
-                  finish("Demo access granted");
-                }}
-              >
-                <Sparkles className="h-4 w-4" /> Continue with demo account
-              </button>
-              <button
-                type="button"
-                className="glass flex w-full items-center justify-center gap-2 rounded-full py-3 text-sm font-semibold"
-                onClick={() => {
-                  signInAsDemo();
-                  finish("Biometric match verified");
-                }}
-              >
-                <Fingerprint className="h-4 w-4" /> Continue with biometrics
-              </button>
-            </form>
+              {m === "signin" ? "Sign in" : "Create account"}
+            </button>
+          ))}
+        </div>
 
-            <p className="mt-5 rounded-xl border border-border/60 bg-muted/30 p-3 text-center text-xs text-muted-foreground">
-              Demo credentials — {DEMO_CREDENTIALS.email} / {DEMO_CREDENTIALS.password}. This is a
-              front-end demo; no real accounts are created.
-            </p>
-
-
-            <p className="mt-6 text-center text-sm text-muted-foreground">
-              {mode === "signin" ? "New to MediVerse?" : "Already have an account?"}{" "}
-              <button
-                className="font-semibold text-primary"
-                onClick={() => setMode(mode === "signin" ? "signup" : "signin")}
-              >
-                {mode === "signin" ? "Create an account" : "Sign in"}
-              </button>
-            </p>
-            <p className="mt-2 text-center text-xs text-muted-foreground">
-              By continuing you agree to our{" "}
-              <Link to="/terms" className="underline">
-                Terms
-              </Link>{" "}
-              and{" "}
-              <Link to="/privacy" className="underline">
-                Privacy Policy
-              </Link>
-              .
-            </p>
+        <form onSubmit={submit} className="space-y-4" noValidate>
+          {signup ? (
+            <div>
+              <label htmlFor="name" className="label">
+                Full name
+              </label>
+              <input
+                id="name"
+                autoComplete="name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="field"
+              />
+            </div>
+          ) : null}
+          <div>
+            <label htmlFor="email" className="label">
+              Email
+            </label>
+            <input
+              id="email"
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="field"
+            />
           </div>
-        </Reveal>
+          <div>
+            <label htmlFor="password" className="label">
+              Password
+            </label>
+            <input
+              id="password"
+              type="password"
+              autoComplete={signup ? "new-password" : "current-password"}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="field"
+            />
+            {signup ? <p className="help">At least 8 characters.</p> : null}
+          </div>
+
+          {error ? (
+            <p role="alert" className="rounded-md bg-signal-soft px-3 py-2 text-sm text-signal">
+              {error}
+            </p>
+          ) : null}
+
+          <button className="btn btn-primary w-full" disabled={busy !== null}>
+            {busy === "form" ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+            {signup ? "Create account" : "Sign in"}
+          </button>
+        </form>
+
+        <button onClick={demo} disabled={busy !== null} className="btn btn-ghost mt-3 w-full lg:hidden">
+          Open the demo account
+        </button>
+
+        <p className="mt-6 text-[0.8125rem] text-ink-2">
+          By continuing you agree to the{" "}
+          <Link to="/terms" className="link">
+            terms
+          </Link>{" "}
+          and{" "}
+          <Link to="/privacy" className="link">
+            privacy policy
+          </Link>
+          .
+        </p>
       </div>
     </div>
   );

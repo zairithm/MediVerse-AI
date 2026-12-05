@@ -2,12 +2,18 @@ services:
   - type: web
     name: mediverse-ai
     runtime: node
-    buildCommand: bun install && bun run build
+    plan: free
+    buildCommand: npm install && npm run build
     startCommand: node start.mjs
+    healthCheckPath: /
     envVars:
       - key: NODE_ENV
         value: production
-      - key: OPENAI_API_KEY
+      - key: NODE_VERSION
+        value: "24"
+      - key: GROQ_API_KEY
         sync: false
       - key: TAVILY_API_KEY
         sync: false
+# Free plan has no persistent disk: the SQLite file resets when the service
+# restarts or redeploys. The demo account is re-created automatically.

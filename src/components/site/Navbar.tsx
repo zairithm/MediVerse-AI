@@ -1,86 +1,88 @@
-import { Link } from "@tanstack/react-router";
-import { Menu, X, Activity } from "lucide-react";
+import { Link, useRouteContext } from "@tanstack/react-router";
+import { Menu, X } from "lucide-react";
 import { useState } from "react";
+import { Logo } from "./Logo";
 import { ThemeToggle } from "./ThemeToggle";
-import { AuthButton, MobileAuth } from "./AuthButton";
 
 const links = [
-  { to: "/", label: "Home" },
-  { to: "/about", label: "About" },
-  { to: "/features", label: "AI Features" },
-  { to: "/dashboard", label: "Dashboard" },
-  { to: "/why-us", label: "Why Us" },
+  { to: "/features", label: "How it works" },
   { to: "/pricing", label: "Pricing" },
-  { to: "/testimonials", label: "Reviews" },
+  { to: "/about", label: "About" },
   { to: "/faq", label: "FAQ" },
   { to: "/contact", label: "Contact" },
 ] as const;
 
 export function Navbar() {
   const [open, setOpen] = useState(false);
+  const { user } = useRouteContext({ from: "__root__" });
 
   return (
-    <header className="sticky top-0 z-50 w-full">
-      <div className="glass border-x-0 border-t-0">
-        <nav className="shell flex h-16 items-center justify-between gap-4">
-          <Link to="/" className="flex min-w-0 items-center gap-2">
-            <span className="gradient-surface grid h-9 w-9 shrink-0 place-items-center rounded-xl text-primary-foreground">
-              <Activity className="h-5 w-5" />
-            </span>
-            <span className="font-display truncate text-lg font-bold">
-              MediVerse <span className="gradient-text">AI</span>
-            </span>
-          </Link>
+    <header className="sticky top-0 z-40 border-b border-line bg-ground/90 backdrop-blur-md">
+      <nav className="shell flex h-16 items-center gap-8">
+        <Logo />
 
-          <div className="hidden items-center gap-1 xl:flex">
-            {links.map((l) => (
-              <Link
-                key={l.to}
-                to={l.to}
-                activeOptions={{ exact: l.to === "/" }}
-                activeProps={{ className: "text-primary" }}
-                inactiveProps={{ className: "text-muted-foreground" }}
-                className="rounded-full px-3 py-2 text-sm font-medium transition-colors hover:text-foreground"
-              >
-                {l.label}
-              </Link>
-            ))}
-          </div>
-
-          <div className="flex shrink-0 items-center gap-2">
-            <ThemeToggle />
-            <AuthButton />
-
-            <button
-              className="glass grid h-9 w-9 place-items-center rounded-full xl:hidden"
-              onClick={() => setOpen((v) => !v)}
-              aria-label="Toggle navigation"
-              aria-expanded={open}
+        <div className="hidden items-center gap-1 md:flex">
+          {links.map((l) => (
+            <Link
+              key={l.to}
+              to={l.to}
+              activeProps={{ className: "text-ink" }}
+              inactiveProps={{ className: "text-ink-2" }}
+              className="rounded-md px-3 py-2 text-[0.9375rem] font-medium hover:text-ink"
             >
-              {open ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
-            </button>
-          </div>
-        </nav>
+              {l.label}
+            </Link>
+          ))}
+        </div>
 
-        {open ? (
-          <div className="shell grid grid-cols-2 gap-2 pb-4 xl:hidden">
-            {links.map((l) => (
-              <Link
-                key={l.to}
-                to={l.to}
-                onClick={() => setOpen(false)}
-                className="glass rounded-xl px-3 py-2 text-sm font-medium"
-              >
-                {l.label}
+        <div className="ml-auto flex items-center gap-2">
+          <ThemeToggle />
+          {user ? (
+            <Link to="/app" className="btn btn-primary hidden sm:inline-flex">
+              Open my record
+            </Link>
+          ) : (
+            <>
+              <Link to="/login" className="btn btn-ghost hidden sm:inline-flex">
+                Sign in
               </Link>
-            ))}
-            <div className="col-span-2 flex justify-center sm:hidden">
-              <MobileAuth onNavigate={() => setOpen(false)} />
-            </div>
-          </div>
+              <Link to="/login" search={{ mode: "signup" }} className="btn btn-primary hidden sm:inline-flex">
+                Create free account
+              </Link>
+            </>
+          )}
+          <button
+            className="btn btn-ghost h-9 w-9 px-0 md:hidden"
+            onClick={() => setOpen((v) => !v)}
+            aria-label={open ? "Close menu" : "Open menu"}
+            aria-expanded={open}
+          >
+            {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+        </div>
+      </nav>
 
-        ) : null}
-      </div>
+      {open ? (
+        <div className="shell border-t border-line pt-2 pb-4 md:hidden">
+          {links.map((l) => (
+            <Link
+              key={l.to}
+              to={l.to}
+              onClick={() => setOpen(false)}
+              className="block rounded-md px-2 py-2.5 font-medium text-ink-2 hover:text-ink"
+            >
+              {l.label}
+            </Link>
+          ))}
+          <Link
+            to={user ? "/app" : "/login"}
+            onClick={() => setOpen(false)}
+            className="btn btn-primary mt-3 w-full"
+          >
+            {user ? "Open my record" : "Sign in"}
+          </Link>
+        </div>
+      ) : null}
     </header>
   );
 }

@@ -1,3 +1,4 @@
+import { env } from "./env.server";
 export type TavilyResult = {
   title: string;
   url: string;
@@ -11,7 +12,7 @@ export type TavilySearch = {
 
 
 export function hasTavily() {
-  return Boolean(process.env["TAVILY_API_KEY"]);
+  return Boolean(env("TAVILY_API_KEY"));
 }
 
 /** Search the live web through Tavily. Returns null when no key is configured. */
@@ -19,7 +20,7 @@ export async function tavilySearch(
   query: string,
   opts?: { maxResults?: number; topic?: "general" | "news" },
 ): Promise<TavilySearch | null> {
-  const apiKey = process.env["TAVILY_API_KEY"];
+  const apiKey = env("TAVILY_API_KEY");
   if (!apiKey) return null;
 
   const res = await fetch("https://api.tavily.com/search", {

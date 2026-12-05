@@ -51,7 +51,8 @@ const server = createServer(async (req, res) => {
         }
 
         // All other requests go to SSR handler
-        const protocol = "https";
+        const forwarded = String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim();
+        const protocol = forwarded || "http";
         const host = req.headers.host || `localhost:${PORT}`;
         const fullUrl = `${protocol}://${host}${url}`;
 

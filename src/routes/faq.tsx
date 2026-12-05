@@ -1,73 +1,46 @@
-import { createFileRoute } from "@tanstack/react-router";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
-import { Reveal, SectionHeading } from "@/components/site/motion-kit";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { PageIntro } from "@/components/site/PageIntro";
 
 export const Route = createFileRoute("/faq")({
-  head: () => ({
-    meta: [
-      { title: "FAQ — MediVerse AI Questions Answered" },
-      {
-        name: "description",
-        content:
-          "Answers on accuracy, privacy, pricing, integrations, offline use, languages and clinical validation of MediVerse AI.",
-      },
-      { property: "og:title", content: "FAQ — MediVerse AI" },
-      {
-        property: "og:description",
-        content: "Ten common questions about accuracy, privacy, pricing and integrations.",
-      },
-    ],
-  }),
+  head: () => ({ meta: [{ title: "FAQ — MediVerse" }] }),
   component: Faq,
 });
 
-const faqs = [
-  ["Is MediVerse AI a replacement for a doctor?", "No. MediVerse is decision support. Every high-risk output is routed to a licensed clinician, and the product never issues a final diagnosis or prescription on its own."],
-  ["How accurate are the models?", "Our benchmark suite reports 99.8% agreement with clinician-confirmed labels on top-3 differentials across 1.2M validation encounters. Per-condition metrics are published in the model card."],
-  ["Who can see my health data?", "Only you, plus anyone you explicitly grant access to. Consent is per-record, time-boxed and revocable, and every access is written to an immutable audit log."],
-  ["Is my data used to train models?", "Not by default. Training uses de-identified data only from users who opt in, and opting out never limits product features."],
-  ["Which devices and wearables are supported?", "Apple Health, Google Fit, Fitbit, Garmin, Withings, Dexcom, Omron and any HL7 FHIR-compatible hospital device gateway."],
-  ["Does it integrate with our hospital EHR?", "Yes. Enterprise supports HL7 v2, FHIR R4 and direct connectors for Epic, Cerner and Meditech, with sandbox validation before go-live."],
-  ["What does it cost?", "Free forever for individuals. Pro is $19/month. Enterprise is usage-based with a 60% discount for public hospitals."],
-  ["Which languages are supported?", "Nine at launch: English, Hindi, Bengali, Spanish, French, Arabic, Mandarin, German and Portuguese, including voice input."],
-  ["Can I use it offline?", "Core dashboard, reminders and your health passport work offline as an installed app and sync when you reconnect. AI inference requires a connection."],
-  ["How is it regulated?", "MediVerse operates as clinical decision support under FDA CDS guidance and holds ISO 27001 and SOC 2 Type II. CE-MDR class IIa certification is in progress."],
-  ["How long does deployment take?", "Individuals are live in two minutes. Hospital rollouts average twelve days including integration testing and staff training."],
-  ["What happens if the AI is unsure?", "Low-confidence cases are flagged, escalated to a human reviewer, and the uncertainty is shown to the patient rather than hidden."],
+const FAQS = [
+  ["Can MediVerse diagnose me?", "No. It gives you a sense of how urgent your symptoms look and what they might be, so you can decide what to do next. Only a doctor who examines you can diagnose."],
+  ["How does it decide something is an emergency?", "Before the AI runs, your description is checked against fixed rules for emergency signs like chest pain, stroke symptoms, trouble breathing or heavy bleeding. If any match, you're told to call 112, and the AI's answer can't lower that level."],
+  ["Where do the answers come from?", "A large language model (GPT-OSS 120B, an open-weight model) writes the answer. When it needs facts, it searches the web and links the sources it used, so you can check them."],
+  ["Do I need an account?", "Not for a quick symptom check on the home page. You need one to save checks, log readings, track medicines and use the assistant."],
+  ["Who can see my data?", "Only you. We don't sell data or show ads. The text of a symptom check or question is sent to our AI provider to generate the answer, without your name or email."],
+  ["Can I delete my data?", "Yes. You can delete any reading, check or conversation from inside the app. To delete your whole account, contact us."],
+  ["What are the 'usual ranges' on my vitals?", "Typical adult reference ranges, for example blood pressure under 130/85 and fasting glucose 70–99 mg/dL. Your doctor may set different targets for you, and theirs take priority."],
+  ["Is it free?", "Yes, for individuals. Family and clinic plans are planned for later."],
 ] as const;
 
 function Faq() {
   return (
-    <div className="section">
-      <div className="shell">
-        <SectionHeading
-          eyebrow="FAQ"
-          title={
-            <>
-              Questions, <span className="gradient-text">answered</span>
-            </>
-          }
-          subtitle="Everything patients, clinicians and IT teams ask us before signing up."
-        />
-
-        <Reveal>
-          <div className="glass-card mx-auto mt-12 max-w-3xl px-6 py-2">
-            <Accordion type="single" collapsible>
-              {faqs.map(([q, a], i) => (
-                <AccordionItem key={q} value={`item-${i}`}>
-                  <AccordionTrigger className="text-left text-base">{q}</AccordionTrigger>
-                  <AccordionContent className="text-muted-foreground">{a}</AccordionContent>
-                </AccordionItem>
-              ))}
-            </Accordion>
-          </div>
-        </Reveal>
-      </div>
+    <div>
+      <PageIntro title="Frequently asked questions" />
+      <section className="shell grid gap-12 py-12 lg:grid-cols-[1fr_18rem]">
+        <Accordion type="single" collapsible className="max-w-3xl border-t border-line">
+          {FAQS.map(([qn, a], i) => (
+            <AccordionItem key={qn} value={`q${i}`} className="border-line">
+              <AccordionTrigger className="py-5 text-left text-[1.0625rem] font-semibold hover:no-underline">
+                {qn}
+              </AccordionTrigger>
+              <AccordionContent className="max-w-[62ch] pb-5 text-base leading-relaxed text-ink-2">{a}</AccordionContent>
+            </AccordionItem>
+          ))}
+        </Accordion>
+        <aside className="h-fit border-l-2 border-brand pl-5">
+          <p className="font-semibold">Didn't find your answer?</p>
+          <p className="mt-1 text-ink-2">Send us a message and we'll reply within two working days.</p>
+          <Link to="/contact" className="link mt-3 inline-block font-semibold">
+            Contact us
+          </Link>
+        </aside>
+      </section>
     </div>
   );
 }

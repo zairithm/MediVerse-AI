@@ -1,181 +1,241 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { motion } from "motion/react";
-import {
-  Activity,
-  Brain,
-  HeartPulse,
-  MessagesSquare,
-  Play,
-  ShieldCheck,
-  Sparkles,
-  Stethoscope,
-  Users,
-} from "lucide-react";
-import { Counter, Reveal, SectionHeading, TypingText } from "@/components/site/motion-kit";
+import { Check, X } from "lucide-react";
+import { SymptomChecker } from "@/components/health/SymptomChecker";
+import { URGENCY } from "@/components/health/SymptomResult";
+import type { Urgency } from "@/lib/ai.functions";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "MediVerse AI — The Future of AI-Powered Healthcare" },
+      { title: "MediVerse — Know what your symptoms mean and what to do next" },
       {
         name: "description",
         content:
-          "MediVerse AI delivers AI symptom triage, report analysis and real-time health monitoring for 50,000+ users across 120 hospitals.",
-      },
-      { property: "og:title", content: "MediVerse AI — The Future of AI-Powered Healthcare" },
-      {
-        property: "og:description",
-        content: "AI symptom triage, report analysis and real-time monitoring, in one platform.",
+          "Describe your symptoms and get a clear next step, from home care to emergency. Keep vitals, medicines and appointments in one record.",
       },
     ],
   }),
   component: Home,
 });
 
-const stats = [
-  { value: 50, suffix: "K+", label: "Active Users", icon: Users },
-  { value: 120, suffix: "", label: "Partner Hospitals", icon: Stethoscope },
-  { value: 99.8, suffix: "%", label: "Model Accuracy", icon: Brain, decimals: 1 },
-  { value: 24, suffix: "/7", label: "AI Support", icon: MessagesSquare },
+/* ECG-style trace. Each beat is a stop on the patient's path through the product. */
+const BEATS = [
+  { x: 150, label: "Describe symptoms" },
+  { x: 450, label: "Get a next step" },
+  { x: 750, label: "Log your vitals" },
+  { x: 1050, label: "Share with your doctor" },
 ];
+
+function beatPath() {
+  let d = "M0 60";
+  for (const b of BEATS) {
+    d += ` L${b.x - 40} 60 L${b.x - 28} 52 L${b.x - 18} 60 L${b.x - 8} 60 L${b.x} 14 L${b.x + 9} 96 L${b.x + 18} 60 L${b.x + 40} 60 L${b.x + 56} 48 L${b.x + 72} 60`;
+  }
+  return `${d} L1200 60`;
+}
+
+function Trace() {
+  return (
+    <div className="relative mt-16 hidden md:block" aria-hidden="true">
+      <svg viewBox="0 0 1200 110" className="h-auto w-full overflow-visible" preserveAspectRatio="none">
+        <path
+          d={beatPath()}
+          fill="none"
+          stroke="var(--brand)"
+          strokeWidth="2"
+          strokeLinejoin="round"
+          className="trace-draw"
+          style={{ "--len": 2200 } as React.CSSProperties}
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+      <div className="relative h-6">
+        {BEATS.map((b) => (
+          <span
+            key={b.label}
+            className="absolute -translate-x-1/2 text-sm font-medium whitespace-nowrap text-ink-2"
+            style={{ left: `${(b.x / 1200) * 100}%` }}
+          >
+            {b.label}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const RECORD = [
+  ["Blood pressure", "121/78", "mmHg", "Normal"],
+  ["Resting heart rate", "73", "bpm", "Normal"],
+  ["Fasting glucose", "104", "mg/dL", "High"],
+  ["Oxygen saturation", "98", "%", "Normal"],
+] as const;
 
 function Home() {
   return (
     <div>
-      <section className="relative overflow-hidden">
-        <div className="grid-bg absolute inset-0 opacity-60 [mask-image:radial-gradient(ellipse_at_top,black,transparent_72%)]" />
-        <motion.div
-          className="gradient-surface absolute -top-40 -left-32 h-96 w-96 rounded-full opacity-30 blur-[120px]"
-          animate={{ x: [0, 60, 0], y: [0, 40, 0] }}
-          transition={{ duration: 16, repeat: Infinity, ease: "easeInOut" }}
-        />
-        <motion.div
-          className="gradient-surface absolute -right-32 bottom-0 h-96 w-96 rounded-full opacity-25 blur-[130px]"
-          animate={{ x: [0, -50, 0], y: [0, -30, 0] }}
-          transition={{ duration: 20, repeat: Infinity, ease: "easeInOut" }}
-        />
-
-        <div className="shell relative py-24 text-center sm:py-32">
-          <Reveal>
-            <span className="glass inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-medium">
-              <Sparkles className="h-3.5 w-3.5 text-primary" />
-              Now with multimodal clinical reasoning
-            </span>
-          </Reveal>
-          <Reveal delay={0.1}>
-            <h1 className="mx-auto mt-6 max-w-4xl text-4xl leading-[1.08] font-bold sm:text-6xl lg:text-7xl">
-              The Future of <span className="gradient-text">AI-Powered Healthcare</span> Starts
-              Here.
+      {/* Hero */}
+      <section className="border-b border-line">
+        <div className="shell grid gap-12 pt-14 pb-12 lg:grid-cols-[1fr_27rem] lg:gap-16 lg:pt-20">
+          <div className="lg:pt-6">
+            <h1 className="max-w-[16ch] text-[2.5rem] leading-[1.05] font-extrabold tracking-[-0.03em] sm:text-6xl">
+              Know what your symptoms mean, and what to do next.
             </h1>
-          </Reveal>
-          <Reveal delay={0.2}>
-            <p className="mx-auto mt-6 max-w-2xl text-base text-muted-foreground sm:text-lg">
-              MediVerse AI unifies triage, diagnostics, monitoring and care coordination for{" "}
-              <TypingText
-                phrases={["patients", "doctors", "hospitals", "researchers"]}
-              />
+            <p className="mt-6 max-w-[52ch] text-lg text-ink-2">
+              Describe how you feel in your own words. MediVerse tells you how urgent it looks, what it might be,
+              and keeps your readings, medicines and appointments in one record you can show your doctor.
             </p>
-          </Reveal>
-          <Reveal delay={0.3}>
-            <div className="mt-9 flex flex-wrap justify-center gap-3">
-              <Link
-                to="/login"
-                className="gradient-surface rounded-full px-7 py-3 text-sm font-semibold text-primary-foreground shadow-[var(--shadow-glow)] transition-transform hover:scale-105"
-              >
-                Get Started
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Link to="/login" search={{ mode: "signup" }} className="btn btn-primary btn-lg">
+                Create free account
               </Link>
-              <Link
-                to="/dashboard"
-                className="glass inline-flex items-center gap-2 rounded-full px-7 py-3 text-sm font-semibold transition-colors hover:text-primary"
-              >
-                <Play className="h-4 w-4" /> Live Demo
+              <Link to="/features" className="btn btn-secondary btn-lg">
+                See how it works
               </Link>
             </div>
-          </Reveal>
+            <p className="mt-5 text-sm text-ink-2">
+              Free for individuals. Your data stays in your account and is never sold.
+            </p>
+          </div>
 
-          <Reveal delay={0.4}>
-            <div className="mt-16 grid grid-cols-2 gap-4 lg:grid-cols-4">
-              {stats.map((s) => (
-                <div key={s.label} className="glass-card p-6">
-                  <s.icon className="mx-auto h-5 w-5 text-primary" />
-                  <p className="font-display mt-3 text-3xl font-bold">
-                    <Counter to={s.value} suffix={s.suffix} decimals={s.decimals ?? 0} />
-                  </p>
-                  <p className="mt-1 text-xs tracking-wide text-muted-foreground uppercase">
-                    {s.label}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </Reveal>
+          <div className="panel p-5 sm:p-6">
+            <h2 className="text-lg font-bold">Try a symptom check</h2>
+            <p className="mb-5 text-sm text-ink-2">No account needed. Not a diagnosis.</p>
+            <SymptomChecker compact />
+          </div>
+        </div>
+        <div className="shell pb-10">
+          <Trace />
         </div>
       </section>
 
-      <section className="section">
-        <div className="shell">
-          <SectionHeading
-            eyebrow="Platform"
-            title={<>One clinical brain, every touchpoint</>}
-            subtitle="From the first symptom to long-term monitoring, MediVerse keeps patients and care teams on the same intelligent surface."
-          />
-          <div className="mt-12 grid gap-5 md:grid-cols-3">
-            {[
-              {
-                icon: Brain,
-                title: "Diagnostic Intelligence",
-                body: "Ensemble models trained on 40M de-identified encounters return differential diagnoses with confidence ranges and citations.",
-              },
-              {
-                icon: HeartPulse,
-                title: "Continuous Monitoring",
-                body: "Wearable and device streams flow into a single vitals timeline with anomaly alerts routed to the right clinician.",
-              },
-              {
-                icon: ShieldCheck,
-                title: "Compliance by Default",
-                body: "End-to-end encryption, granular consent, audit trails and regional data residency out of the box.",
-              },
-            ].map((c, i) => (
-              <Reveal key={c.title} delay={i * 0.1}>
-                <div className="glass-card h-full p-7">
-                  <span className="gradient-surface grid h-11 w-11 place-items-center rounded-xl text-primary-foreground">
-                    <c.icon className="h-5 w-5" />
-                  </span>
-                  <h3 className="mt-5 text-lg font-semibold">{c.title}</h3>
-                  <p className="mt-2 text-sm text-muted-foreground">{c.body}</p>
+      {/* Urgency scale */}
+      <section className="shell py-20">
+        <div className="grid gap-10 lg:grid-cols-[22rem_1fr]">
+          <div>
+            <h2 className="text-3xl font-bold">Every check ends with one clear next step</h2>
+            <p className="mt-4 text-ink-2">
+              Warning signs like chest pain or trouble breathing are screened by fixed medical rules first, so the
+              AI can never talk them down. Then the model suggests likely causes and practical advice.
+            </p>
+          </div>
+          <ol className="grid gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-2">
+            {(["self_care", "see_doctor", "urgent", "emergency"] as Urgency[]).map((k, i) => (
+              <li key={k} className="bg-surface p-6">
+                <div className="flex items-center gap-3">
+                  <span className="num text-sm text-ink-3">{i + 1} of 4</span>
+                  <span className={`h-2 flex-1 rounded-full ${URGENCY[k].bar}`} style={{ opacity: 0.35 + i * 0.2 }} />
                 </div>
-              </Reveal>
+                <h3 className="mt-4 text-lg font-bold">{URGENCY[k].label}</h3>
+                <p className="mt-1 text-[0.9375rem] text-ink-2">{URGENCY[k].detail}</p>
+              </li>
             ))}
+          </ol>
+        </div>
+      </section>
+
+      {/* Record */}
+      <section className="border-y border-line bg-surface">
+        <div className="shell grid items-center gap-12 py-20 lg:grid-cols-2">
+          <div>
+            <h2 className="text-3xl font-bold">A health record that's actually kept up to date</h2>
+            <p className="mt-4 max-w-[52ch] text-ink-2">
+              Log a reading in two taps. MediVerse compares it with the usual adult range, charts the last 30 days,
+              and keeps it next to your medicines, appointments and past symptom checks.
+            </p>
+            <ul className="mt-6 space-y-3">
+              {[
+                "Blood pressure, heart rate, glucose, oxygen and weight",
+                "Medicine schedule with a daily checklist",
+                "Upcoming visits with notes on what to bring",
+                "An assistant that answers questions with cited sources",
+              ].map((t) => (
+                <li key={t} className="flex gap-3">
+                  <Check className="mt-1 h-4 w-4 shrink-0 text-brand" />
+                  <span>{t}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <figure className="panel overflow-hidden bg-ground">
+            <figcaption className="flex items-baseline justify-between border-b border-line px-5 py-3">
+              <span className="font-semibold">Latest readings</span>
+              <span className="text-sm text-ink-2">Example record</span>
+            </figcaption>
+            <table className="w-full text-left">
+              <tbody className="divide-y divide-line">
+                {RECORD.map(([name, v, unit, status]) => (
+                  <tr key={name}>
+                    <td className="px-5 py-3.5 text-[0.9375rem]">{name}</td>
+                    <td className="num px-2 py-3.5 text-right text-lg font-semibold">
+                      {v} <span className="text-sm font-normal text-ink-2">{unit}</span>
+                    </td>
+                    <td className="px-5 py-3.5 text-right">
+                      <span
+                        className={`text-sm font-semibold ${status === "High" ? "text-amber" : "text-brand"}`}
+                      >
+                        {status}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </figure>
+        </div>
+      </section>
+
+      {/* Honesty */}
+      <section className="shell py-20">
+        <h2 className="max-w-[24ch] text-3xl font-bold">What MediVerse does, and what it doesn't</h2>
+        <div className="mt-10 grid gap-10 md:grid-cols-2">
+          <div>
+            <h3 className="font-semibold">It will</h3>
+            <ul className="mt-4 space-y-3 text-ink-2">
+              {[
+                "Help you decide whether to rest, book a visit or go to emergency",
+                "Explain medical terms and conditions in plain language",
+                "Keep your readings organised so appointments go faster",
+              ].map((t) => (
+                <li key={t} className="flex gap-3">
+                  <Check className="mt-1 h-4 w-4 shrink-0 text-brand" />
+                  {t}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div>
+            <h3 className="font-semibold">It won't</h3>
+            <ul className="mt-4 space-y-3 text-ink-2">
+              {[
+                "Diagnose you or replace an examination by a doctor",
+                "Prescribe or change your medicines",
+                "Share your data with anyone without your say-so",
+              ].map((t) => (
+                <li key={t} className="flex gap-3">
+                  <X className="mt-1 h-4 w-4 shrink-0 text-signal" />
+                  {t}
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
       </section>
 
-      <section className="pb-24">
-        <div className="shell">
-          <Reveal>
-            <div className="glass-card relative overflow-hidden p-10 text-center sm:p-14">
-              <div className="gradient-surface absolute inset-x-0 -top-24 mx-auto h-48 w-2/3 opacity-25 blur-[90px]" />
-              <Activity className="relative mx-auto h-8 w-8 text-primary" />
-              <h2 className="relative mt-5 text-3xl font-bold sm:text-4xl">
-                Ready to modernise your care pathway?
-              </h2>
-              <p className="relative mx-auto mt-3 max-w-xl text-muted-foreground">
-                Deploy MediVerse AI in under two weeks with white-glove onboarding for your
-                clinical and IT teams.
-              </p>
-              <div className="relative mt-7 flex flex-wrap justify-center gap-3">
-                <Link
-                  to="/pricing"
-                  className="gradient-surface rounded-full px-7 py-3 text-sm font-semibold text-primary-foreground"
-                >
-                  View Pricing
-                </Link>
-                <Link to="/contact" className="glass rounded-full px-7 py-3 text-sm font-semibold">
-                  Talk to Sales
-                </Link>
-              </div>
-            </div>
-          </Reveal>
+      <section className="shell">
+        <div className="flex flex-col items-start gap-6 rounded-lg bg-brand px-8 py-12 text-white sm:px-12 md:flex-row md:items-center md:justify-between dark:text-[#06231d]">
+          <div>
+            <h2 className="text-2xl font-bold sm:text-3xl">Start your record in under a minute</h2>
+            <p className="mt-2 opacity-85">Just a name, email and password. Add readings whenever you like.</p>
+          </div>
+          <Link
+            to="/login"
+            search={{ mode: "signup" }}
+            className="btn btn-lg bg-white text-brand-ink hover:bg-white/90 dark:bg-[#06231d] dark:text-brand"
+          >
+            Create free account
+          </Link>
         </div>
       </section>
     </div>

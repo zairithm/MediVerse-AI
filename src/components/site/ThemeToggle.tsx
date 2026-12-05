@@ -1,30 +1,33 @@
 import { useEffect, useState } from "react";
 import { Moon, Sun } from "lucide-react";
 
-export function ThemeToggle() {
-  const [light, setLight] = useState(false);
+export function ThemeToggle({ className = "" }: { className?: string }) {
+  const [dark, setDark] = useState(false);
 
   useEffect(() => {
-    const stored = localStorage.getItem("mediverse-theme");
-    const isLight = stored === "light";
-    setLight(isLight);
-    document.documentElement.classList.toggle("light", isLight);
+    setDark(document.documentElement.classList.contains("dark"));
   }, []);
 
   const toggle = () => {
-    const next = !light;
-    setLight(next);
-    document.documentElement.classList.toggle("light", next);
-    localStorage.setItem("mediverse-theme", next ? "light" : "dark");
+    const next = !dark;
+    setDark(next);
+    document.documentElement.classList.toggle("dark", next);
+    try {
+      localStorage.setItem("mv-theme", next ? "dark" : "light");
+    } catch {
+      /* storage blocked */
+    }
   };
 
   return (
     <button
+      type="button"
       onClick={toggle}
-      aria-label={light ? "Switch to dark mode" : "Switch to light mode"}
-      className="glass grid h-9 w-9 shrink-0 place-items-center rounded-full text-foreground transition-colors hover:text-primary"
+      aria-label={dark ? "Use light theme" : "Use dark theme"}
+      title={dark ? "Light theme" : "Dark theme"}
+      className={`btn btn-ghost h-9 w-9 px-0 ${className}`}
     >
-      {light ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+      {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
     </button>
   );
 }
