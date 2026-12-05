@@ -1,5 +1,5 @@
 import { createGroq } from "@ai-sdk/groq";
-import { generateText, stepCountIs, tool } from "ai";
+import { Output, generateText, stepCountIs, tool } from "ai";
 
 type GenOpts = Parameters<typeof generateText>[0];
 import { z } from "zod";
@@ -137,12 +137,6 @@ function parseJson(raw: string): unknown {
   }
 }
 
-const PredictionSchema = z.object({
-  urgency: z.enum(["self_care", "see_doctor", "urgent", "emergency"]),
-  conditions: z.array(z.object({ name: z.string(), risk: z.number(), why: z.string() })).max(6),
-  advice: z.string(),
-  redFlags: z.array(z.string()).max(6).default([]),
-});
 
 function fallback(flags: ReturnType<typeof screenRedFlags>, note: string): Prediction {
   const urgency = flags.level === "self_care" ? "see_doctor" : flags.level;
@@ -160,6 +154,14 @@ function fallback(flags: ReturnType<typeof screenRedFlags>, note: string): Predi
   };
 }
 
+/** Strict schema for the model's JSON output (no defaults/limits: some providers reject them). */
+const PredictionOutput = z.object({
+  urgency: z.enum(["self_care", "see_doctor", "urgent", "emergency"]),
+  conditions: z.array(z.object({ name: z.string(), risk: z.number(), why: z.string() })),
+  advice: z.string(),
+  redFlags: z.array(z.string()),
+});
+
 export async function runPrediction(
   symptoms: string,
   extra: { age?: number | undefined; duration?: string | undefined },
@@ -169,37 +171,72 @@ export async function runPrediction(
   if (!model) return fallback(flags, "AI analysis is off: GROQ_API_KEY isn't set on the server.");
 
   const sources: Source[] = [];
-  try {
-    const result = await generate({
-      model,
-      system: `${SYSTEM}\nFor this task you output ONLY JSON.`,
-      prompt: `Patient-reported symptoms: "${symptoms}".
+  const caseText = `Patient-reported symptoms: "${symptoms}".
 ${extra.age != null ? `Age: ${extra.age}.` : ""} ${extra.duration ? `Duration: ${extra.duration}.` : ""}
-Rule-based screening found these warning signs: ${flags.labels.join(", ") || "none"}.
-${hasTavily() ? "Search the web for current clinical guidance if useful, then return" : "Return"} ONLY a JSON object:
-{"urgency":"self_care"|"see_doctor"|"urgent"|"emergency",
- "conditions":[{"name":string,"risk":number 0-100 (relative likelihood),"why":string (max 18 words)}],
- "advice":string (max 50 words, practical next steps),
- "redFlags":[string] (symptoms that should make them seek care fast, max 4)}
-Give 3-4 plausible conditions ordered by likelihood. No markdown, no extra text.`,
-      // Always offered: without a Tavily key it just answers "search unavailable",
-      // which stops the model from inventing a tool call the API would reject.
-      tools: { web_search: searchTool(sources) },
-      stopWhen: stepCountIs(5),
-    });
+Rule-based screening found these warning signs: ${flags.labels.join(", ") || "none"}.`;
 
-    const parsed = PredictionSchema.safeParse(parseJson(result.text));
-    if (!parsed.success) return fallback(flags, "The AI response couldn't be read.");
+  try {
+    // Step 1 (only with Tavily): look up current guidance, collecting sources.
+    let research = "";
+    if (hasTavily()) {
+      try {
+        const r = await generate({
+          model,
+          system: SYSTEM,
+          prompt: `${caseText}
+Search for current clinical guidance on the most likely causes, then summarise what you found in under 120 words.`,
+          tools: { web_search: searchTool(sources) },
+          stopWhen: stepCountIs(4),
+        });
+        research = r.text.trim();
+      } catch (e) {
+        console.warn("[symptom-check] research step failed:", e instanceof Error ? e.message : e);
+      }
+    }
+
+    // Step 2: structured JSON answer (provider-enforced schema), retried once.
+    const prompt = `${caseText}
+${research ? `Research notes:
+${research}
+` : ""}
+Return the assessment:
+- urgency: one of self_care, see_doctor, urgent, emergency
+- conditions: 3-4 plausible conditions ordered by likelihood; risk is relative likelihood 0-100; why is max 18 words
+- advice: max 50 words of practical next steps
+- redFlags: up to 4 symptoms that should make them seek care fast`;
+
+    let data: z.infer<typeof PredictionOutput> | null = null;
+    for (let attempt = 1; attempt <= 2 && !data; attempt++) {
+      try {
+        const result = await generateText({
+          model,
+          system: `${SYSTEM}
+Respond only with the requested JSON object.`,
+          prompt,
+          output: Output.object({ schema: PredictionOutput, name: "assessment" }),
+        });
+        const candidate = PredictionOutput.safeParse(result.output ?? parseJson(result.text));
+        if (candidate.success) data = candidate.data;
+        else console.warn(`[symptom-check] attempt ${attempt}: unreadable output:`, result.text.slice(0, 300));
+      } catch (e) {
+        // Output parse errors throw; fall back to the raw text if it holds JSON.
+        const raw = (e as { text?: string }).text;
+        const candidate = raw ? PredictionOutput.safeParse(parseJson(raw)) : null;
+        if (candidate?.success) data = candidate.data;
+        else console.warn(`[symptom-check] attempt ${attempt} failed:`, e instanceof Error ? e.message : e);
+      }
+    }
+    if (!data) return fallback(flags, "The AI response couldn't be read. Try again in a moment.");
 
     return {
       // Never let the model downgrade a rule-based red flag.
-      urgency: maxUrgency(parsed.data.urgency, flags.level),
-      conditions: parsed.data.conditions.map((c) => ({
+      urgency: maxUrgency(data.urgency, flags.level),
+      conditions: data.conditions.slice(0, 6).map((c) => ({
         ...c,
         risk: Math.max(0, Math.min(100, Math.round(c.risk))),
       })),
-      advice: parsed.data.advice,
-      redFlags: [...new Set([...flags.labels, ...parsed.data.redFlags])].slice(0, 6),
+      advice: data.advice,
+      redFlags: [...new Set([...flags.labels, ...data.redFlags])].slice(0, 6),
       sources: sources.slice(0, 5),
       demo: false,
     };
