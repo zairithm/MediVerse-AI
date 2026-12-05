@@ -3,7 +3,7 @@ services:
     name: mediverse-ai
     runtime: node
     plan: free
-    buildCommand: npm install && npm run build
+    buildCommand: npm install --include=dev && npm run build
     startCommand: node start.mjs
     healthCheckPath: /
     envVars:
